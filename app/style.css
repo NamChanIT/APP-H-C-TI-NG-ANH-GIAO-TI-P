@@ -239,18 +239,7 @@ ul{padding-left:23px}
   .rail { flex-wrap: wrap; }
 }
 
-.portrait-avatar { background: #252027; }
-.portrait-avatar::before { content: none; }
-.portrait-avatar :is(img, canvas) { object-fit: cover; object-position: 78% 14%; }
-@media (max-width: 725px) {
-  .portrait-avatar :is(img, canvas) { object-position: 82% 22%; }
-}
-
-.portrait-avatar canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.portrait-avatar ~ .self-view { left: 17px; right: auto; }
-@media (max-width: 725px) {
-  .portrait-avatar ~ .self-view { left: 10px; }
-}
+.avatar-3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 
 .render-demo-notice {
   padding: 0.65rem 1rem;
@@ -284,12 +273,6 @@ ul{padding-left:23px}
 .mic-hint { margin-bottom: 0.5rem; font-size: 0.85rem; }
 .export-link { color: var(--accent); font-size: 0.85rem; }
 
-.portrait-pose {
-  position: absolute;
-  inset: 0;
-  transform-origin: 62% 43%;
-  will-change: transform;
-}
 .status-signal { display: inline-flex; align-items: center; justify-content: center; gap: 2px; width: 12px; height: 13px; }
 .status-signal i { flex: none; }
 .status-signal i:not(:first-child) { display: none; }
@@ -305,7 +288,4 @@ ul{padding-left:23px}
 @keyframes speaking-wave {
   from { transform: scaleY(0.35); }
   to { transform: scaleY(1); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .portrait-pose { will-change: auto; }
 }

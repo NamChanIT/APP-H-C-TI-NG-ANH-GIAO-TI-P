@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useMicrophone } from './use-microphone';
+import { bestVoice, usableVoices } from './voices';
 
-export function useMedia({ onTranscript, onError, locale, rate, phase, pauseMs }) {
+export function useMedia({ onTranscript, onError, locale, voiceGender, rate, phase, pauseMs }) {
   const [camera, setCamera] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [voices, setVoices] = useState([]);
@@ -60,7 +61,7 @@ export function useMedia({ onTranscript, onError, locale, rate, phase, pauseMs }
     window.speechSynthesis.speak(sentence);
   }
 
-  function speak(text, { append = false, onStart, accent = locale } = {}) {
+  function speak(text, { append = false, onStart, accent = locale, gender = voiceGender } = {}) {
     if (!append) silence();
     microphone.suspendRecognition();
     if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
@@ -68,8 +69,7 @@ export function useMedia({ onTranscript, onError, locale, rate, phase, pauseMs }
       return;
     }
     const sentence = new SpeechSynthesisUtterance(text);
-    const choices = voices.filter(voice => voice.lang.startsWith('en'));
-    sentence.voice = choices.find(voice => voice.name === voiceName) || choices.find(voice => voice.lang === accent) || null;
+    sentence.voice = usableVoices(voices).find(voice => voice.name === voiceName) || bestVoice(voices, accent, gender);
     sentence.lang = sentence.voice?.lang || accent;
     sentence.rate = Number(rate);
     function moveMouth(index, length) {

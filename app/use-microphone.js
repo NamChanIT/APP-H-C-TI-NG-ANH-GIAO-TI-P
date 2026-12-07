@@ -109,7 +109,7 @@ export function useMicrophone({ phase, speaking, onTranscript, onError, pauseMs 
         return;
       }
       submitted = true;
-      callbacks.current.onTranscript(result.text, speechEndedAt);
+      callbacks.current.onTranscript(result.text, speechEndedAt, result.speech || undefined);
     } catch (error) {
       if (!controller.signal.aborted) callbacks.current.onError(error.message || 'Local transcription failed.');
     } finally {

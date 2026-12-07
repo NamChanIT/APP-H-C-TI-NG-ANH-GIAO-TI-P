@@ -42,6 +42,8 @@ Blueprint tạo một Node web service **Free** ở Singapore. SQLite nằm tron
 
 Khi có `GROQ_API_KEY`, Render dùng Groq cho hội thoại, báo cáo và nhận diện giọng nói. Groq nhận âm thanh của lượt nói và văn bản hội thoại để xử lý, còn camera chỉ chạy trong trình duyệt. Có thể cấu hình `GROQ_CHAT_MODEL` và `GROQ_SPEECH_MODEL` trong Dashboard. Bản local mặc định dùng Ollama và Whisper trên máy.
 
+Vì các tài khoản dùng chung hạn mức Groq, mỗi tài khoản có tối đa 60 lượt gọi AI trong 10 phút và 400 lượt mỗi ngày. Lượt gọi gồm nhận diện giọng nói, lượt trả lời và báo cáo. Có thể đổi bằng `SPEAKMATE_AI_PER_10_MIN` và `SPEAKMATE_AI_PER_DAY`. Một email bị khóa đăng nhập 15 phút sau 5 lần sai mật khẩu. Đăng ký tạm dừng một giờ sau 20 lần nhập sai mã mời. Bộ đếm nằm trong bộ nhớ và đặt lại khi dịch vụ khởi động lại.
+
 Render đặt `RENDER_EXTERNAL_URL` tự động. Nếu dùng domain riêng, đặt `SPEAKMATE_PUBLIC_ORIGIN` thành origin HTTPS của domain đó để cookie và kiểm tra origin áp dụng cho đúng địa chỉ.
 
 ### Giữ dữ liệu trên Render Free bằng R2

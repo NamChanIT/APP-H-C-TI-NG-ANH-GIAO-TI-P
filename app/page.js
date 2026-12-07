@@ -9,6 +9,7 @@ import Review, { PracticeActions, reviewApi } from './review';
 import Account from './account';
 import RepeatPractice from './practice';
 import Avatar from './avatar';
+import { bestVoice, usableVoices } from './voices';
 import { Icon } from './icons';
 import { useMedia } from './use-media';
 
@@ -39,6 +40,13 @@ function Transcript({ messages, character }) {
   )}</ol> : <p className="muted empty">Your conversation will appear here.</p>;
 }
 
+function FluencyCard({ fluency }) {
+  return <article className="score"><h3>fluency</h3>
+    <b>{fluency.wordsPerMinute}<small> words/min</small></b><p>{fluency.comment}</p>
+    <p className="muted">{fluency.pausesPerMinute} long pauses/min · longest {fluency.longestPauseSeconds}s
+      {fluency.fillers ? ` · ${fluency.fillers} fillers` : ''} · {fluency.speakingSeconds}s measured</p></article>;
+}
+
 function Report({ data, character, retry, busy, back, onSpeak, saveCard, isSaved, speaking }) {
   const report = data.report;
   return <section className="report panel">
@@ -49,10 +57,12 @@ function Report({ data, character, retry, busy, back, onSpeak, saveCard, isSaved
     {busy && <p className="muted" role="status">Preparing your assessment… Your transcript is ready below.</p>}
     {!busy && !report && !data.reportError && <p className="muted">Feedback requires at least one learner turn and a completed assessment.</p>}
     {!busy && <div className="score-grid">{dimensions.map(key => {
+      if (key === 'fluency' && report?.fluency) return <FluencyCard key={key} fluency={report.fluency} />;
       const entry = report?.dimensions[key];
       return <article key={key} className="score"><h3>{key}</h3>
         {entry ? <><b>{entry.score}<small> / 5</small></b><p>{entry.comment}</p><q>{entry.evidence}</q></>
-          : <p className="muted">{['fluency', 'pronunciation'].includes(key) ? 'Requires acoustic assessment' : 'Insufficient transcript evidence'}</p>}</article>;
+          : <p className="muted">{key === 'fluency' ? 'Speak with the mic for at least 5 seconds to measure fluency'
+            : key === 'pronunciation' ? 'Requires acoustic assessment' : 'Insufficient transcript evidence'}</p>}</article>;
     })}</div>}
     {report && <>
       {!!report.corrections.length && <RepeatPractice key={data.session.id} correction={report.corrections[0]} onSpeak={onSpeak} speaking={speaking}
@@ -120,15 +130,15 @@ function Studio({ user, logout, signingOut, cloudSpeech }) {
   const lastAssistant = messages.findLast(message => message.role === 'assistant');
   const lastLearner = messages.findLast(message => message.role === 'user');
   const media = useMedia({
-    onTranscript: (text, speechEndedAt) => {
+    onTranscript: (text, speechEndedAt, speech) => {
       if (reviewTranscript) {
-        setVoiceDraft({ text, speechEndedAt });
+        setVoiceDraft({ text, speechEndedAt, speech });
         setNotice('');
       } else {
-        sendText(text, 'voice', speechEndedAt);
+        sendText(text, 'voice', speechEndedAt, speech);
       }
     },
-    onError: setNotice, locale: character.locale, rate, pauseMs,
+    onError: setNotice, locale: character.locale, voiceGender: character.voice, rate, pauseMs,
     phase: view === 'studio' && phase === 'ready' ? 'mic-test' : voiceDraft && phase === 'live' ? 'confirmation' : phase
   });
   const status = media.speaking ? 'Speaking' : media.transcribing ? 'Transcribing' :
@@ -292,14 +302,14 @@ function Studio({ user, logout, signingOut, cloudSpeech }) {
     }
   }
 
-  function sendText(text, source, speechEndedAt) {
+  function sendText(text, source, speechEndedAt, speech) {
     if (!text.trim() || retry || busy.current || phase !== 'live') return;
     if (text.trim().length > 1200) {
       setNotice('Please keep your turn under 1,200 characters.');
       return;
     }
     setDraft('');
-    submitTurn({ turn: crypto.randomUUID(), source, text: text.trim() }, speechEndedAt);
+    submitTurn({ turn: crypto.randomUUID(), source, text: text.trim(), ...(speech && { speech }) }, speechEndedAt);
   }
 
   function pause() {
@@ -426,6 +436,7 @@ function Studio({ user, logout, signingOut, cloudSpeech }) {
     }
   }
 
+  const autoVoice = bestVoice(media.voices, character.locale, character.voice);
   const lesson = lessonFor(topics.find(item => item.id === topic));
   const today = history.filter(session => localDay(session.ended_at) === localDay(Date.now()));
   const todaySeconds = today.reduce((sum, session) => sum + session.active_seconds, 0);
@@ -453,7 +464,7 @@ function Studio({ user, logout, signingOut, cloudSpeech }) {
       {notice && <div className="notice" role="status">{notice}
         {retry && view === 'studio' && <button disabled={phase !== 'live'} onClick={() => submitTurn(retry)}>Retry turn</button>}</div>}
       {view === 'report' && data && <Report data={data} character={characters.find(item => item.id === data.session.character_id)} retry={() => assess(data.session.id)} busy={assessing.has(data.session.id)} back={openStudio} speaking={media.speaking}
-        onSpeak={text => media.speak(text, { accent: characters.find(item => item.id === data.session.character_id).locale })}
+        onSpeak={text => { const speaker = characters.find(item => item.id === data.session.character_id); media.speak(text, { accent: speaker.locale, gender: speaker.voice }); }}
         saveCard={(kind, index) => saveCard(kind, index, { sessionId: data.session.id })} isSaved={isSaved} />}
       {view === 'review' && <Review cards={cards} loading={reviewLoading} error={reviewError} onRefresh={refreshReview}
         onChange={setCards} onSpeak={(text, accent) => media.speak(text, { accent })} />}
@@ -498,9 +509,9 @@ function Studio({ user, logout, signingOut, cloudSpeech }) {
           {voiceDraft && <form className="voice-confirmation" onSubmit={event => {
             event.preventDefault();
             if (!voiceDraft.text.trim() || phase !== 'live') return;
-            const { text, speechEndedAt } = voiceDraft;
+            const { text, speechEndedAt, speech } = voiceDraft;
             setVoiceDraft(null);
-            sendText(text, 'voice', speechEndedAt);
+            sendText(text, 'voice', speechEndedAt, speech);
           }}>
             <label>Check your voice transcript
               <textarea rows={3} maxLength={1200} value={voiceDraft.text}
@@ -546,8 +557,8 @@ function Studio({ user, logout, signingOut, cloudSpeech }) {
               {Object.entries(modes).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </select></label>
             <div className="voice-fields">
-              <label>Voice<select value={media.voiceName} onChange={event => media.setVoiceName(event.target.value)}><option value="">Accent default</option>
-                {media.voices.filter(voice => voice.lang.startsWith('en')).map(voice => <option key={voice.voiceURI} value={voice.name}>{voice.name}</option>)}
+              <label>Voice<select value={media.voiceName} onChange={event => media.setVoiceName(event.target.value)}><option value="">Best for {character.name}{autoVoice ? ` (${autoVoice.name})` : ''}</option>
+                {usableVoices(media.voices).map(voice => <option key={voice.voiceURI} value={voice.name}>{voice.name}</option>)}
               </select></label>
               <label>Speed<select value={rate} onChange={event => setRate(event.target.value)}><option value="0.75">0.75×</option><option value="0.9">0.9×</option><option value="1">1×</option><option value="1.15">1.15×</option></select></label>
             </div>
