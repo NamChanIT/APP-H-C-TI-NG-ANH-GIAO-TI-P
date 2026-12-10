@@ -24,7 +24,22 @@ export function useMedia({ onTranscript, onError, locale, voiceGender, rate, pha
     const update = () => setVoices(synth?.getVoices() || []);
     update();
     synth?.addEventListener('voiceschanged', update);
+    // Mobile Safari and Chrome only allow speech that starts inside a tap or key press. Replies arrive
+    // after a network request, so speak a silent utterance on the first gesture to unlock later playback.
+    let unlocked = false;
+    function unlock() {
+      if (!synth || !window.SpeechSynthesisUtterance) return;
+      synth.resume();
+      if (unlocked) return;
+      unlocked = true;
+      const primer = new SpeechSynthesisUtterance(' ');
+      primer.volume = 0;
+      synth.speak(primer);
+    }
+    const gestures = ['click', 'touchend', 'keydown'];
+    for (const type of gestures) document.addEventListener(type, unlock, { capture: true, passive: true });
     return () => {
+      for (const type of gestures) document.removeEventListener(type, unlock, { capture: true });
       synth?.removeEventListener('voiceschanged', update);
       cameraRequest.current++;
       stream.current?.getTracks().forEach(track => track.stop());
