@@ -46,6 +46,24 @@ Vì các tài khoản dùng chung hạn mức Groq, mỗi tài khoản có tối
 
 Render đặt `RENDER_EXTERNAL_URL` tự động. Nếu dùng domain riêng, đặt `SPEAKMATE_PUBLIC_ORIGIN` thành origin HTTPS của domain đó để cookie và kiểm tra origin áp dụng cho đúng địa chỉ.
 
+### Giữ dữ liệu trên Render Free bằng Turso
+
+Turso có gói Free không cần thẻ thanh toán. [Giá Turso](https://turso.tech/pricing)
+
+1. Đăng ký tại [app.turso.tech](https://app.turso.tech), tạo một database và chọn vùng gần Singapore nếu có.
+2. Trong trang database, sao chép URL dạng `libsql://<database>-<org>.turso.io` và tạo một auth token có quyền đọc ghi.
+3. Tạo khóa mã hóa bằng `openssl rand -hex 32`.
+4. Thêm các biến dưới đây trong **Render → Environment** rồi deploy lại.
+
+| Biến | Giá trị |
+| --- | --- |
+| `SPEAKMATE_TURSO_URL` | URL `libsql://…turso.io` của database |
+| `SPEAKMATE_TURSO_TOKEN` | Auth token của database |
+| `SPEAKMATE_BACKUP_KEY` | Khóa mã hóa 64 ký tự hex |
+| `SPEAKMATE_TURSO_NAME` | Tên bản lưu tùy chọn, mặc định `speakmate` |
+
+App vẫn chạy SQLite trên Render. Sau khi sửa dữ liệu, app mã hóa snapshot bằng AES-256-GCM rồi ghi vào Turso theo từng phần 512 KB. Lúc khởi động, app phục hồi snapshot mới nhất. Turso chỉ thấy dữ liệu đã mã hóa. Khi có `SPEAKMATE_TURSO_URL`, các biến R2 không được dùng. Giới hạn snapshot vẫn là 24 MB.
+
 ### Giữ dữ liệu trên Render Free bằng R2
 
 Để bật sao lưu, tạo một bucket Cloudflare R2 riêng tư và cấp một API token Object Read & Write giới hạn trong bucket đó. Thêm các biến dưới đây trong **Render → Environment** rồi deploy lại. Render vẫn dùng web service Free. R2 có hạn mức riêng, hãy kiểm tra mức sử dụng của tài khoản. [Giá R2](https://developers.cloudflare.com/r2/pricing/)
